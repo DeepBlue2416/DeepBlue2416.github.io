@@ -12,7 +12,12 @@ import path from "node:path";
 export const escA = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const esc = escA;
 export const money = (n, cur) => new Intl.NumberFormat("ru-RU").format(Math.round(n || 0)) + " " + (cur || "₽");
-const statusText = (s) => (s === "in_stock" ? "В наличии" : "Под заказ 1–2 дня");
+// Показ наличия (в наличии / под заказ) выключен с 0.70.0: статусы в CRM не
+// успевают за реальным складом, и сайт обещал бы то, чего нет. Вернуть:
+// SHOW_STOCK = true (и CONFIG.showStock в src/js/config.js).
+const SHOW_STOCK = false;
+const STOCK_ASK = "Наличие и срок уточняйте у продавца: если модификации нет в магазине, привезём её под заказ.";
+const statusText = (s) => (!SHOW_STOCK ? "Наличие уточняйте" : s === "in_stock" ? "В наличии" : "Под заказ 1–2 дня");
 
 // Срок гарантии магазина. Он не единый: на технику — 12 месяцев, на наушники
 // и на бывшие в употреблении устройства — 3 месяца. Раньше во всех текстах
@@ -133,7 +138,7 @@ function staticBody(p, all, SITE, cur, city) {
   const specTrs = rows.map(([k, v], i) =>
     `<tr class="${i ? "border-t border-black/[0.06]" : ""}"><td class="p-4 text-ink-mute w-1/2 sm:w-1/3 align-top">${esc(k)}</td><td class="p-4 text-ink-soft font-medium">${esc(v)}</td></tr>`
   ).join("");
-  const badge = p.status === "in_stock"
+  const badge = !SHOW_STOCK ? "" : p.status === "in_stock"
     ? `<span class="chip chip-green"><span class="w-1.5 h-1.5 rounded-full bg-apple-green"></span>В наличии</span>`
     : `<span class="chip chip-amber">Под заказ 1–2 дня</span>`;
   return `
@@ -200,7 +205,7 @@ function productFaq(p, cur, city) {
   ]);
   out.push([
     `Можно ли забрать ${p.series} сегодня?`,
-    p.status === "in_stock"
+    !SHOW_STOCK ? `${STOCK_ASK} Магазин в ТЦ «Мармелад», площадь Мира 7, ${city}.` : p.status === "in_stock"
       ? `Да, эта модификация в наличии. Магазин в ТЦ «Мармелад», площадь Мира 7, ${city}, заберёте в день обращения.`
       : `Эта модификация идёт под заказ, обычно 1–2 дня. Позвоните, скажем точный срок по вашей комплектации.`,
   ]);
@@ -244,7 +249,7 @@ function productCopy(p, cur, city) {
   const what = [
     `${name}${st ? ` на ${st}` : ""}${color ? ` в цвете «${color}»` : ""}` +
       `${p.condition === "used" ? ", бывший в употреблении" : p.condition === "demo" ? ", витринный образец" : ""}: ` +
-      `${p.status === "in_stock" ? "в наличии" : "под заказ"} в магазине «Apple и точка» в ${city}.`,
+      `${!SHOW_STOCK ? "продаётся" : p.status === "in_stock" ? "в наличии" : "под заказ"} в магазине «Apple и точка» в ${city}.`,
     hasPrice
       ? `Цена за наличные ${money(p.priceCash, cur)}, по карте ${money(cardPrice(p), cur)}.`
       : `Актуальную цену уточняйте у менеджера: она зависит от курса и партии поставки.`,
@@ -508,7 +513,7 @@ function colorCopy(series, col, list, min, cur, city) {
     `${sims.length ? `, комплектации SIM: ${sims.join(", ")}` : ""}. ` +
     (min ? (max && max !== min ? `Цены от ${money(min, cur)} до ${money(max, cur)} за наличные.` : `Цена ${money(min, cur)} за наличные.`) : "Цену уточняйте у менеджера.");
 
-  const p2 = inStock
+  const p2 = !SHOW_STOCK ? `${STOCK_ASK} Забрать можно в ТЦ «Мармелад», площадь Мира 7, ${city}.` : inStock
     ? `Из этого цвета ${inStock === list.length ? "все модификации" : `${inStock} из ${list.length} модификаций`} есть в наличии, можно забрать в день обращения в ТЦ «Мармелад», площадь Мира 7, ${city}.`
     : `Этот цвет сейчас под заказ: привозим обычно за 1–2 дня, забрать можно в ТЦ «Мармелад», площадь Мира 7, ${city}.`;
 
@@ -525,7 +530,7 @@ function colorFaq(series, col, list, min, cur, city) {
     [`Сколько стоит ${series} ${col.toLowerCase()} в ${city}?`,
       min ? `От ${money(min, cur)} за наличные, зависит от объёма памяти. Точную цену на нужную модификацию назовёт менеджер.` : `Цену уточняйте у менеджера: она зависит от партии поставки.`],
     [`Есть ли ${series} ${col.toLowerCase()} в наличии?`,
-      inStock ? `Да, ${inStock} ${inStock === 1 ? "модификация" : "модификаций"} этого цвета в наличии в магазине на площади Мира 7.` : `Сейчас этот цвет под заказ, привозим за 1–2 дня. Позвоните, назовём точный срок.`],
+      !SHOW_STOCK ? STOCK_ASK : inStock ? `Да, ${inStock} ${inStock === 1 ? "модификация" : "модификаций"} этого цвета в наличии в магазине на площади Мира 7.` : `Сейчас этот цвет под заказ, привозим за 1–2 дня. Позвоните, назовём точный срок.`],
     st.length > 1 ? [`Какие объёмы памяти бывают в этом цвете?`, `${st.join(", ")}. Если нужного объёма нет на складе, привезём под заказ.`] : null,
     [`Отличается ли ${col.toLowerCase()} от других цветов по характеристикам?`,
       `Нет. Отличается только цвет корпуса, начинка у всех версий ${series} одна и та же.`],
@@ -667,7 +672,7 @@ export async function buildLandings(dist, root, SITE, catalog, city = "Тага�
         ${serviceNav()}
         ${faqBlock([
           [`Сколько стоит ${sName} в ${city}?`, min ? `Цены начинаются от ${money(min, cur)} за наличные. Точную цену на нужную комплектацию уточняйте у менеджера, она зависит от поставки.` : `Цену уточняйте у менеджера: она зависит от поставки.`],
-          [`Можно ли забрать ${s} сегодня?`, `Позиции со статусом «В наличии» можно забрать сразу в ТЦ «Мармелад». Остальные привозим под заказ, обычно за 1–2 дня.`],
+          [`Можно ли забрать ${s} сегодня?`, !SHOW_STOCK ? STOCK_ASK : `Позиции со статусом «В наличии» можно забрать сразу в ТЦ «Мармелад». Остальные привозим под заказ, обычно за 1–2 дня.`],
           warrantyPhrase(list[0])
             ? [`Какая гарантия на ${s}?`, `${cap(warrantyPhrase(list[0]))} с даты покупки. Что она покрывает, написано на странице «Гарантия».`]
             : null,

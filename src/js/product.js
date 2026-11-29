@@ -176,7 +176,8 @@
     const sel = {};
     dims.forEach((d) => (sel[d] = d === dim ? val : p[d]));
     const exact = findSKU(vs, sel, dims);
-    if (exact) return exact.status === "in_stock" ? "in" : "order";
+    // Без показа наличия (CONFIG.showStock) все существующие варианты равны: без точки «под заказ».
+    if (exact) return (!window.CONFIG || !CONFIG.showStock || exact.status === "in_stock") ? "in" : "order";
     return "na";
   }
 
@@ -849,7 +850,7 @@
     if (!m) { m = document.createElement("meta"); m.setAttribute("name", name); document.head.appendChild(m); }
     m.setAttribute("content", content);
   }
-  const statusText = (s) => (s === "in_stock" ? "В наличии" : "Под заказ 1–2 дня");
+  const statusText = (s) => (!(window.CONFIG && CONFIG.showStock) ? "Наличие уточняйте" : s === "in_stock" ? "В наличии" : "Под заказ 1–2 дня");
 
   // Schema.org: Product + Offer + BreadcrumbList — та же разметка, что при сборке.
   // На пререндер-странице своего товара не добавляем ничего: второй блок

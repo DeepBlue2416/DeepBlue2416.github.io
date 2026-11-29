@@ -281,8 +281,8 @@ function renderSeriesTiles() {
           <p class="text-sm text-ink-mute mt-0.5">${plural(s.filtered.length, "товар", "товара", "товаров")}</p>
         </div>
         ${inStock
-          ? `<span class="chip chip-green shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-apple-green"></span>В наличии</span>`
-          : `<span class="chip chip-amber shrink-0">Под заказ</span>`}
+          ? (CONFIG.showStock ? `<span class="chip chip-green shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-apple-green"></span>В наличии</span>` : "")
+          : (CONFIG.showStock ? `<span class="chip chip-amber shrink-0">Под заказ</span>` : "")}
       </div>
       <div class="mt-3 text-sm">${Number.isFinite(from) ? `<span class="text-ink-mute">от</span> <span class="font-semibold text-base">${fmt(from)} ${state.currency}</span>` : `<span class="font-semibold text-base">${PRICE_ON_REQUEST}</span>`}</div>
     </button>`;
@@ -434,6 +434,8 @@ function renderFilters() {
 
 
 function statusBadge(status) {
+  // Наличие на сайте не показываем (CONFIG.showStock, с 0.70.0).
+  if (!CONFIG.showStock) return "";
   return status === "in_stock"
     ? `<span class="chip chip-green"><span class="w-1.5 h-1.5 rounded-full bg-apple-green"></span>В наличии</span>`
     : `<span class="chip chip-amber"><span class="w-1.5 h-1.5 rounded-full bg-apple-amber"></span>Под заказ 1 день</span>`;
