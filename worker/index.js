@@ -612,6 +612,18 @@ async function handleLead(request, env, cors) {
   const comment = String(data.comment || "").slice(0, 1000);
   const product = String(data.product || "—").slice(0, 200);
   const price = String(data.price || "—").slice(0, 60);
+  // Как покупателю удобнее связаться (с 0.71.0): раньше приходил только номер,
+  // а найти человека в Telegram по номеру обычно нельзя (номер скрыт).
+  const contact = String(data.contact || "").slice(0, 20);
+  const tgNick = String(data.tg || "").trim().replace(/^https?:\/\/t\.me\//i, "").replace(/^@/, "").slice(0, 40);
+  const tgOk = /^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(tgNick);
+  const digits = phone.replace(/\D/g, "").replace(/^8(?=\d{10}$)/, "7");
+  const CONTACT_LABEL = { telegram: "Telegram", whatsapp: "WhatsApp", call: "звонок" };
+  const reach = [
+    tgOk ? `<a href="https://t.me/${tgNick}">Telegram @${escapeHtml(tgNick)}</a>` : null,
+    digits.length >= 11 ? `<a href="https://wa.me/${digits}">WhatsApp</a>` : null,
+    digits.length >= 11 ? `<a href="https://t.me/+${digits}">Telegram по номеру</a>` : null,
+  ].filter(Boolean).join(" · ");
 
   const text =
     `🛒 <b>Новая заявка с сайта</b>\n\n` +
@@ -619,6 +631,8 @@ async function handleLead(request, env, cors) {
     `💰 <b>Цена:</b> ${escapeHtml(price)}\n` +
     (name ? `👤 <b>Имя:</b> ${escapeHtml(name)}\n` : "") +
     `📞 <b>Телефон:</b> ${escapeHtml(phone)}\n` +
+    (CONTACT_LABEL[contact] ? `📲 <b>Удобнее:</b> ${CONTACT_LABEL[contact]}\n` : "") +
+    (reach ? `✉️ <b>Написать:</b> ${reach}\n` : "") +
     (comment ? `💬 <b>Комментарий:</b> ${escapeHtml(comment)}\n` : "") +
     `\n🔗 ${escapeHtml(data.page || "")}`;
 
