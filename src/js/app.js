@@ -1019,15 +1019,7 @@ function openLeadModal(productId, presetText = "") {
     <form id="lead-form" class="mt-6 space-y-4" novalidate>
       <input class="field" name="name" placeholder="Как к вам обращаться (необязательно)" autocomplete="name" />
       <input class="field" type="tel" name="phone" placeholder="Телефон" inputmode="tel" autocomplete="tel" required />
-      <fieldset>
-        <legend class="text-sm text-ink-soft mb-2">Как вам удобнее связаться?</legend>
-        <div class="grid grid-cols-3 gap-2">
-          ${[["telegram", "Telegram"], ["whatsapp", "WhatsApp"], ["call", "Звонок"]].map(([v, l], i) => `
-          <label class="cursor-pointer"><input type="radio" name="contact" value="${v}" class="peer sr-only" ${i === 0 ? "checked" : ""}/>
-            <span class="block text-center text-sm rounded-xl border border-black/10 py-2.5 peer-checked:border-brand peer-checked:bg-brand/10 peer-checked:text-brand">${l}</span></label>`).join("")}
-        </div>
-      </fieldset>
-      <input class="field" name="tg" placeholder="Ник в Telegram, например @anna (если есть)" autocomplete="off" data-tg-field />
+      <input class="field" name="tg" placeholder="Ник в Telegram (необязательно), чтобы мы написали туда" autocomplete="off" data-tg-field />
       <textarea class="field min-h-[80px]" name="comment" placeholder="Комментарий (необязательно)">${presetText}</textarea>
       <label class="flex items-start gap-3 text-sm text-ink-soft">
         <input type="checkbox" name="consent" class="mt-1 w-4 h-4 accent-apple-blue" required />
@@ -1042,8 +1034,7 @@ function openLeadModal(productId, presetText = "") {
       <p class="text-xs text-center text-ink-mute">Заявки обрабатываем ежедневно с 10:00 до 22:00.</p>
       <p id="lead-status" class="text-sm text-center"></p>
     </form>
-    <div class="hairline mt-6 pt-5 text-center text-sm text-ink-mute">Или напишите нам сами, сообщение о товаре уже готово:</div>
-    <div class="mt-3 flex flex-wrap gap-2 justify-center">
+    <div class="hairline mt-6 pt-5 flex flex-wrap gap-2 justify-center">
       <a href="${CONFIG.contacts.telegram}?text=${encodeURIComponent(tgOrderText(p, presetText))}" target="_blank" rel="noopener" class="btn-soft text-sm" onclick="window.ymGoal&&ymGoal('order_telegram')">Telegram</a>
       <a href="${CONFIG.contacts.whatsapp}?text=${encodeURIComponent(tgOrderText(p, presetText))}" target="_blank" rel="noopener" class="btn-soft text-sm" onclick="window.ymGoal&&ymGoal('order_whatsapp')">WhatsApp</a>
       <a href="tel:${CONFIG.contacts.phoneHref}" class="btn-soft text-sm">${CONFIG.contacts.phone}</a>
@@ -1119,7 +1110,6 @@ function openLeadModal(productId, presetText = "") {
     const payload = {
       name: data.name,
       phone: data.phone,
-      contact: data.contact || "",
       tg: data.tg || "",
       comment: data.comment || "",
       product: p
