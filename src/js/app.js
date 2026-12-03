@@ -1004,6 +1004,19 @@ function openTelegramOrder(productId, presetText = "") {
   if (!w) location.href = href; // встроенные браузеры (ВК, Telegram) блокируют новое окно
 }
 
+// Отправка заявки с таймаутом: если api.appleitochka.ru (Cloudflare) не отвечает,
+// через 12 с покупатель видит кнопки Telegram и WhatsApp с готовым текстом.
+function postLead(payload) {
+  const ctl = window.AbortController ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 12000) : null;
+  return fetch(`${CONFIG.apiBase}/api/lead`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: ctl ? ctl.signal : undefined,
+  }).finally(() => timer && clearTimeout(timer));
+}
+
 // ---- Лид-форма (FR-4.1 + FR-5.1: согласие 152-ФЗ) ----
 function openLeadModal(productId, presetText = "") {
   if ((CONFIG.orderVia || "telegram") !== "form") return openTelegramOrder(productId, presetText);
@@ -1020,15 +1033,14 @@ function openLeadModal(productId, presetText = "") {
       <input class="field" name="name" placeholder="Как к вам обращаться (необязательно)" autocomplete="name" />
       <input class="field" type="tel" name="phone" placeholder="Телефон" inputmode="tel" autocomplete="tel" required />
       <input class="field" name="tg" placeholder="Ник в Telegram (необязательно), чтобы мы написали туда" autocomplete="off" data-tg-field />
-      <textarea class="field min-h-[80px]" name="comment" placeholder="Комментарий (необязательно)">${presetText}</textarea>
+      <button type="button" class="text-sm text-apple-blue hover:underline${presetText ? " hidden" : ""}" data-comment-toggle>+ Добавить комментарий</button>
+      <textarea class="field min-h-[80px]${presetText ? "" : " hidden"}" name="comment" placeholder="Комментарий (необязательно)">${presetText}</textarea>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
       <label class="flex items-start gap-3 text-sm text-ink-soft">
         <input type="checkbox" name="consent" class="mt-1 w-4 h-4 accent-apple-blue" required />
         <span>Я согласен на обработку персональных данных в соответствии с
           <a href="${CONFIG.legal.privacy}" class="text-apple-blue hover:underline" target="_blank">Политикой конфиденциальности</a> (152-ФЗ).</span>
       </label>
-      
-      <!-- Контейнер Cloudflare Turnstile -->
-      <div id="turnstile-container" class="my-2 flex justify-center"></div>
 
       <button type="submit" class="btn-primary w-full">Отправить заявку</button>
       <p class="text-xs text-center text-ink-mute">Заявки обрабатываем ежедневно с 10:00 до 22:00.</p>
@@ -1040,42 +1052,16 @@ function openLeadModal(productId, presetText = "") {
       <a href="tel:${CONFIG.contacts.phoneHref}" class="btn-soft text-sm">${CONFIG.contacts.phone}</a>
     </div>`;
 
-  let turnstileWidgetId = null;
-  const { close, root } = openModal(html, {
-    onClose: () => { if (window.turnstile && turnstileWidgetId != null) { try { turnstile.remove(turnstileWidgetId); } catch (e) {} } },
-  });
+  const { close, root } = openModal(html);
   const form = $("#lead-form", root);
   const status = $("#lead-status", root);
+  const openedAt = Date.now();
   attachPhoneMask(form.querySelector('[name="phone"]'));
-
-  // Рендерим виджет Turnstile в модальном окне
-  if (window.turnstile && CONFIG.turnstileSiteKey) {
-    setTimeout(() => {
-      const container = $("#turnstile-container", root);
-      if (container) {
-        try {
-          turnstileWidgetId = turnstile.render(container, {
-            sitekey: CONFIG.turnstileSiteKey,
-            // Без этих колбэков провал капчи был невидим: виджет молчал, а
-            // заявка отбивалась воркером с captcha_failed уже после нажатия
-            // «Отправить». Теперь причина видна сразу.
-            "error-callback": (code) => {
-              console.warn("Turnstile error:", code);
-              container.innerHTML =
-                '<p class="text-xs text-center text-apple-red">Проверка не загрузилась. ' +
-                'Обновите страницу или напишите нам в Telegram.</p>';
-            },
-            "expired-callback": () => { try { turnstile.reset(turnstileWidgetId); } catch (e) {} },
-          });
-        } catch (err) {
-          console.warn("Ошибка отрисовки Turnstile:", err);
-          container.innerHTML =
-            '<p class="text-xs text-center text-apple-red">Проверка не загрузилась. ' +
-            'Обновите страницу или напишите нам в Telegram.</p>';
-        }
-      }
-    }, 50);
-  }
+  $("[data-comment-toggle]", root)?.addEventListener("click", (ev) => {
+    ev.currentTarget.classList.add("hidden");
+    const ta = form.querySelector('[name="comment"]');
+    ta.classList.remove("hidden"); ta.focus();
+  });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1085,15 +1071,11 @@ function openLeadModal(productId, presetText = "") {
       status.className = "text-sm text-center text-apple-red";
       return;
     }
-    if (!data.name || !phoneComplete(data.phone)) {
-      status.textContent = "Введите имя и полный номер телефона.";
+    if (!phoneComplete(data.phone)) {
+      status.textContent = "Введите полный номер телефона.";
       status.className = "text-sm text-center text-apple-red";
       return;
     }
-
-    // Извлекаем токен капчи
-    const cfToken = form.querySelector('[name="cf-turnstile-response"]')?.value 
-      || (window.turnstile ? turnstile.getResponse(turnstileWidgetId) : "");
 
     const submitBtn = form.querySelector('button[type="submit"], .btn-primary');
     const submitLabel = submitBtn ? submitBtn.textContent : "";
@@ -1118,16 +1100,13 @@ function openLeadModal(productId, presetText = "") {
         : "—",
       price: p ? `${priceText(p)}` : "—",
       page: location.href,
-      turnstileToken: cfToken, // <--- Передаем токен воркеру
+      website: data.website || "",
+      t: Date.now() - openedAt,
     };
 
     try {
       if (CONFIG.apiBase) {
-        const r = await fetch(`${CONFIG.apiBase}/api/lead`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+        const r = await postLead(payload);
 
         const resData = await r.json().catch(() => ({}));
 
@@ -1148,34 +1127,23 @@ function openLeadModal(productId, presetText = "") {
       // условие просто не выполнится.
       ymGoal("lead_sent", { product: payload.product, price: payload.price });
       form.reset();
-
-      // Сбрасываем капчу
-      if (window.turnstile) {
-        turnstile.reset(turnstileWidgetId);
-      }
-
       restoreBtn();
       setTimeout(close, 1800);
     } catch (err) {
       console.error(" Ошибка отправки заявки:", err);
       // FAILURE: понятное сообщение + «Попробовать снова» + прямые ссылки на мессенджеры
       restoreBtn();
-      const waText = encodeURIComponent(`Заявка с сайта\nТовар: ${payload.product}\nИмя: ${payload.name}\nТелефон: ${payload.phone}`);
+      const waText = encodeURIComponent(tgOrderText(p, presetText) + `\nТелефон: ${payload.phone}`);
       status.className = "text-sm text-center";
       status.innerHTML =
         `<span class="text-apple-red">Не удалось отправить заявку.</span>` +
         `<span class="block text-ink-mute mt-0.5">Проверьте соединение или свяжитесь с нами напрямую.</span>` +
         `<span class="mt-2 flex items-center justify-center gap-2">` +
         `<button type="button" data-lead-retry class="btn-soft text-sm">Попробовать снова</button>` +
-        `<a href="${esc(CONFIG.contacts.telegram)}" target="_blank" rel="noopener" class="btn-pill text-sm">Telegram</a>` +
+        `<a href="${esc(CONFIG.contacts.telegram)}?text=${waText}" target="_blank" rel="noopener" class="btn-pill text-sm">Telegram</a>` +
         `<a href="${esc(CONFIG.contacts.whatsapp || CONFIG.contacts.telegram)}?text=${waText}" target="_blank" rel="noopener" class="btn-pill text-sm">WhatsApp</a>` +
         `</span>`;
       status.querySelector("[data-lead-retry]")?.addEventListener("click", () => form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true })));
-
-      // В случае ошибки сбрасываем капчу для новой попытки
-      if (window.turnstile) {
-        turnstile.reset(turnstileWidgetId);
-      }
     }
   });
 }
@@ -1315,37 +1283,31 @@ function openCallbackModal() {
         <span>Согласен на обработку персональных данных
           (<a href="${CONFIG.legal.privacy}" target="_blank" class="text-brand hover:underline">152-ФЗ</a>).</span>
       </label>
-      <div id="turnstile-cb" class="flex justify-center"></div>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
       <button type="submit" class="btn-primary w-full">Жду звонка</button>
       <p id="cb-status" class="text-sm text-center"></p>
     </form>`;
-  let wid = null;
-  const { close, root } = openModal(html, {
-    onClose: () => { if (window.turnstile && wid != null) { try { turnstile.remove(wid); } catch (e) {} } },
-  });
+  const { close, root } = openModal(html);
+  const openedAt = Date.now();
   const form = $("#cb-form", root);
   const status = $("#cb-status", root);
   attachPhoneMask(form.querySelector('[name="phone"]'));
 
-  if (window.turnstile && CONFIG.turnstileSiteKey) {
-    setTimeout(() => { try { wid = turnstile.render($("#turnstile-cb", root), { sitekey: CONFIG.turnstileSiteKey }); } catch (e) {} }, 50);
-  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form));
     if (!data.consent) { status.textContent = "Нужно согласие на обработку данных."; status.className = "text-sm text-center text-apple-red"; return; }
-    if (!data.name || !phoneComplete(data.phone)) { status.textContent = "Введите имя и полный номер телефона."; status.className = "text-sm text-center text-apple-red"; return; }
-    const cfToken = form.querySelector('[name="cf-turnstile-response"]')?.value || (window.turnstile ? turnstile.getResponse(wid) : "");
+    if (!phoneComplete(data.phone)) { status.textContent = "Введите полный номер телефона."; status.className = "text-sm text-center text-apple-red"; return; }
     const submitBtn = form.querySelector('button[type="submit"], .btn-primary');
     const submitLabel = submitBtn ? submitBtn.textContent : "";
     if (submitBtn) { submitBtn.disabled = true; submitBtn.classList.add("opacity-70", "pointer-events-none"); submitBtn.textContent = "Отправляем…"; }
     const restoreBtn = () => { if (submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove("opacity-70", "pointer-events-none"); submitBtn.textContent = submitLabel; } };
     status.textContent = "Отправляем заявку…"; status.className = "text-sm text-center text-ink-mute";
-    const payload = { name: data.name, phone: data.phone, comment: "Заказ обратного звонка", product: "Обратный звонок", price: "—", page: location.href, turnstileToken: cfToken };
+    const payload = { name: data.name, phone: data.phone, comment: "Заказ обратного звонка", product: "Обратный звонок", price: "—", page: location.href, website: data.website || "", t: Date.now() - openedAt };
     try {
       if (CONFIG.apiBase) {
-        const r = await fetch(`${CONFIG.apiBase}/api/lead`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+        const r = await postLead(payload);
         const rd = await r.json().catch(() => ({}));
         if (!r.ok || rd.success === false) throw new Error(rd.error || "status " + r.status);
       } else {
@@ -1353,7 +1315,6 @@ function openCallbackModal() {
       }
       status.textContent = "Заявка принята! Перезвоним ежедневно с 10:00 до 22:00."; status.className = "text-sm text-center text-apple-green";
       form.reset(); restoreBtn();
-      if (window.turnstile && wid) turnstile.reset(wid);
       setTimeout(close, 1600);
     } catch (err) {
       console.error(err);
@@ -1366,7 +1327,6 @@ function openCallbackModal() {
         `<a href="${esc(CONFIG.contacts.telegram)}" target="_blank" rel="noopener" class="btn-pill text-sm">Telegram</a>` +
         `</span>`;
       status.querySelector("[data-lead-retry]")?.addEventListener("click", () => form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true })));
-      if (window.turnstile && wid) turnstile.reset(wid);
     }
   });
 }

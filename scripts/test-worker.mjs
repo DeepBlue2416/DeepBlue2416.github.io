@@ -405,6 +405,19 @@ await check("POST /api/lead без телефона → 400", async () => {
   const r = await worker.fetch(req("/api/lead", { method: "POST", body: { name: "Иван" } }), ENV);
   eq(r.status, 400, "status");
 });
+await check("POST /api/lead с заполненным скрытым полем → тихий успех", async () => {
+  const r = await worker.fetch(req("/api/lead", { method: "POST", body: { phone: "+79001234567", website: "http://spam" } }), ENV);
+  const d = await r.json();
+  if (r.status !== 200 || !d.success) throw new Error("status " + r.status);
+});
+await check("POST /api/lead заполнено за 0.5 с → тихий успех", async () => {
+  const r = await worker.fetch(req("/api/lead", { method: "POST", body: { phone: "+79001234567", t: 500 } }), ENV);
+  if (r.status !== 200) throw new Error("status " + r.status);
+});
+await check("POST /api/lead без токена капчи при заданном TURNSTILE_SECRET → ok", async () => {
+  const r = await worker.fetch(req("/api/lead", { method: "POST", body: { phone: "+79001234567", t: 9000 } }), { ...ENV, TURNSTILE_SECRET: "x" });
+  if (r.status !== 200) throw new Error("status " + r.status);
+});
 await check("POST /api/lead корректный → ok (в Telegram ничего не ушло)", async () => {
   const r = await worker.fetch(req("/api/lead", { method: "POST", body: { name: "Иван", phone: "+79001234567" } }), ENV);
   const j = await r.json();

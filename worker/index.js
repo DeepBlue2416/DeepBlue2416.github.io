@@ -601,8 +601,16 @@ async function handleLead(request, env, cors) {
     return json({ success: false, error: "rate_limited", message: "Слишком много заявок. Попробуйте через минуту." }, 429, cors);
   }
 
-  const ok = await verifyTurnstile(data.turnstileToken, env, ip);
-  if (!ok) {
+  // Видимой капчи нет с 0.72.0: Turnstile грузился 3-10 с и в России
+  // зависал вместе с Cloudflare. Ботов отсекают скрытое поле website
+  // (человек его не видит) и слишком быстрое заполнение (меньше 2 с).
+  // Боту отвечаем «успехом», чтобы он не подбирал обход.
+  const elapsed = Number(data.t);
+  if (String(data.website || "").trim() || (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 2000)) {
+    return json({ success: true, ok: true }, 200, cors);
+  }
+  // Старые вкладки ещё шлют токен: проверяем, только если он есть.
+  if (data.turnstileToken && !(await verifyTurnstile(data.turnstileToken, env, ip))) {
     return json({ success: false, error: "captcha_failed" }, 403, cors);
   }
 
