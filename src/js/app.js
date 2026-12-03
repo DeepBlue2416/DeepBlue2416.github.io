@@ -1735,8 +1735,9 @@ async function renderReviews() {
       // Ширину ограничиваем естественной шириной виджета Яндекса (~560px), иначе справа
       // остаётся пустой серый «хвост» iframe. На мобилке — на всю ширину.
       grid.innerHTML = `<div class="rounded-3xl bg-white shadow-card overflow-hidden w-full max-w-xl">
-        <iframe src="${esc(wid.widgetUrl)}" title="Отзывы ${esc(wid.name)}" loading="lazy" class="w-full block" style="height:560px;border:0" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <iframe data-lazy-src="${esc(wid.widgetUrl)}" title="Отзывы ${esc(wid.name)}" class="w-full block" style="height:560px;border:0" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>`;
+      lazyFrames(grid);
     } else { section?.classList.add("hidden"); }
     return;
   }
@@ -1813,14 +1814,42 @@ function renderLocations() {
     .join("");
 
   const mapHtml = mapSrc
-    ? `<iframe src="${esc(mapSrc)}" title="Карта: как нас найти" loading="lazy"
-         class="w-full h-full min-h-[320px]" style="border:0" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`
+    ? (TOUCH_UI
+      // На телефоне карта по кнопке: виджет Яндекса занимает процессор на
+      // 2+ секунды и подтормаживает прокрутку, а нужен немногим.
+      ? `<button type="button" data-map-src="${esc(mapSrc)}" class="w-full h-full min-h-[320px] grid place-items-center gap-2 text-ink-soft">
+           <span class="text-sm">${esc((locs[0] && locs[0].address) || "Как нас найти")}</span>
+           <span class="btn-soft text-sm">Показать карту</span>
+         </button>`
+      : `<iframe data-lazy-src="${esc(mapSrc)}" title="Карта: как нас найти"
+         class="w-full h-full min-h-[320px]" style="border:0" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`)
     : `<div class="grid place-items-center h-full min-h-[320px] text-ink-mute text-sm p-6 text-center">Укажите координаты магазина в config.js → карта появится здесь</div>`;
 
   wrap.innerHTML = `<div class="grid md:grid-cols-[1.4fr_1fr]">
     <div class="min-h-[320px] bg-cloud">${mapHtml}</div>
     <div class="p-4 sm:p-5 flex flex-col gap-3 max-h-[460px] overflow-y-auto">${cards}</div>
   </div>`;
+  wrap.querySelector("[data-map-src]")?.addEventListener("click", (e) => {
+    const b = e.currentTarget;
+    b.outerHTML = `<iframe src="${esc(b.dataset.mapSrc)}" title="Карта: как нас найти" class="w-full h-full min-h-[320px]" style="border:0" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+  });
+  lazyFrames(wrap);
+}
+
+// Телефон или планшет без мыши.
+const TOUCH_UI = !!(window.matchMedia && matchMedia("(hover: none)").matches);
+
+// Тяжёлые виджеты (карта, отзывы) грузятся, только когда до них долистали.
+// Встроенный loading="lazy" в Chrome начинает загрузку за 1-2 экрана, а на
+// главной это почти сразу после открытия.
+function lazyFrames(root) {
+  const frames = root.querySelectorAll("iframe[data-lazy-src]");
+  const load = (f) => { f.src = f.dataset.lazySrc; f.removeAttribute("data-lazy-src"); };
+  if (!("IntersectionObserver" in window)) return frames.forEach(load);
+  const io = new IntersectionObserver((es) => es.forEach((en) => {
+    if (en.isIntersecting) { io.unobserve(en.target); load(en.target); }
+  }), { rootMargin: "200px 0px" });
+  frames.forEach((f) => io.observe(f));
 }
 
 document.addEventListener("DOMContentLoaded", init);

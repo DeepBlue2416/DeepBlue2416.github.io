@@ -400,3 +400,14 @@
 @media (max-width: 359px) {
   .feat-ic { display: none; }
 }
+
+/* Телефоны: без размытия под шапкой и панелью покупки. backdrop-filter
+   пересчитывается на каждом кадре прокрутки и на недорогих Android
+   подтормаживает; плотный фон выглядит почти так же. */
+@media (hover: none) {
+  .glass, .buybar {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: rgb(var(--glass-bg) / 0.97);
+  }
+  .glass-dark { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(22, 22, 23, 0.95); }
+}

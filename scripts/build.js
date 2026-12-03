@@ -149,7 +149,12 @@ async function injectMetrika(dir) {
       ym(${id}, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", accurateTrackBounce:true, trackLinks:true});
     };
     try {
-      if (localStorage.getItem("ait:cookie-consent") === "1") window.__ymLoad();
+      // Согласие уже есть: стартуем после загрузки страницы, в свободное
+      // время, чтобы счётчик не отнимал процессор у первой отрисовки.
+      if (localStorage.getItem("ait:cookie-consent") === "1") {
+        var go = function () { (window.requestIdleCallback || setTimeout)(window.__ymLoad, { timeout: 3000 }); };
+        if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+      }
     } catch (e) {}
     window.addEventListener("ait:consent-granted", window.__ymLoad);
   </script>
