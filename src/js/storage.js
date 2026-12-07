@@ -99,10 +99,10 @@ const Store = {
 
   // ---------- Cookie-согласие (FR-5.2) ----------
   hasCookieConsent() {
-    return read(KEYS.consent, false) === true;
+    try { const c = localStorage.getItem(KEYS.consent); return c === "1" || c === "true"; } catch { return false; }
   },
   setCookieConsent() {
-    write(KEYS.consent, true);
+    try { localStorage.setItem(KEYS.consent, "1"); } catch {}
     emit("consent:change", { value: true });
   },
 

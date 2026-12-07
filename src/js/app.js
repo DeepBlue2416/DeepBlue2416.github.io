@@ -1371,17 +1371,10 @@ function setupCitySelector() {
 // ------------------------------------------------------------------
 // Cookie-баннер (FR-5.2)
 // ------------------------------------------------------------------
-function setupCookieBanner() {
-  const el = $("#cookie-banner");
-  if (!el) return;
-  if (Store.hasCookieConsent()) { el.remove(); return; }
-  el.classList.remove("hidden");
-  $("#cookie-accept", el)?.addEventListener("click", () => {
-    Store.setCookieConsent();
-    el.classList.add("opacity-0", "translate-y-4");
-    setTimeout(() => el.remove(), 300);
-  });
-}
+// Баннер и его кнопки ведёт config.js. Здесь раньше висел второй обработчик
+// «Принять»: он перезаписывал согласие "1" на "true", и Метрика со второй
+// страницы не загружалась (глубина просмотра 1,00, цели не доходили).
+function setupCookieBanner() {}
 
 // ------------------------------------------------------------------
 // Телефон: тап → звонок, долгое зажатие → копирование в буфер + тост

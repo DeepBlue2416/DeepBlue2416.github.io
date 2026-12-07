@@ -151,7 +151,10 @@ async function injectMetrika(dir) {
     try {
       // Согласие уже есть: стартуем после загрузки страницы, в свободное
       // время, чтобы счётчик не отнимал процессор у первой отрисовки.
-      if (localStorage.getItem("ait:cookie-consent") === "1") {
+      // "true" писал старый обработчик баннера (до 0.73.2): такие посетители
+      // тоже дали согласие, но счётчик у них не загружался со второй страницы.
+      var c = localStorage.getItem("ait:cookie-consent");
+      if (c === "1" || c === "true") {
         var go = function () { (window.requestIdleCallback || setTimeout)(window.__ymLoad, { timeout: 3000 }); };
         if (document.readyState === "complete") go(); else window.addEventListener("load", go);
       }
