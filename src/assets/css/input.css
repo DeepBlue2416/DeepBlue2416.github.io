@@ -239,8 +239,10 @@
     @apply grid place-items-center w-8 h-8 rounded-full text-white shrink-0;
   }
   #sd-actions { @apply transition-all duration-300 ease-apple; }
-  #speeddial:not(.is-open) #sd-actions { @apply opacity-0 translate-y-3; }
-  #speeddial.is-open #sd-actions { @apply opacity-100 translate-y-0; }
+  /* Закрытое меню не только прозрачное, но и не ловит нажатия: раньше
+     невидимая строка «ВКонтакте» лежала над кнопкой «Оформить заявку». */
+  #speeddial:not(.is-open) #sd-actions { @apply opacity-0 translate-y-3 pointer-events-none invisible; }
+  #speeddial.is-open #sd-actions { @apply opacity-100 translate-y-0 visible; }
   #speeddial .sd-close { @apply hidden; }
   #speeddial.is-open .sd-open { @apply hidden; }
   #speeddial.is-open .sd-close { @apply block; }
