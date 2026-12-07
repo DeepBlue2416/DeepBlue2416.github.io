@@ -130,12 +130,11 @@ async function injectMetrika(dir) {
   // Сниппет в том виде, в котором его сейчас отдаёт Метрика: номер счётчика
   // передаётся в адресе tag.js (?id=...), плюс флаг ssr:true — он нужен как
   // раз для таких сайтов, как этот, где страницы отрендерены заранее.
-  // Счётчик НЕ стартует сам. По 152-ФЗ и правилам обработки cookie аналитика
-  // не должна собирать данные до согласия посетителя, а Вебвизор пишет
-  // действия на странице с первой же секунды. Поэтому здесь объявляется
-  // загрузчик, а вызывается он либо сразу (если согласие уже сохранено), либо
-  // по событию из баннера. Отказ означает, что tag.js вообще не загрузится.
-  const snippet = `  <!-- Yandex.Metrika counter (загружается после согласия) -->
+  // С 0.74.0 счётчик стартует у всех, как на большинстве сайтов: внизу
+  // уведомление «Сайт использует cookie и Яндекс Метрику». Кто нажал
+  // «Отказаться» (в хранилище "0"), у того счётчик больше не загружается.
+  // Старт после загрузки страницы, в свободное время.
+  const snippet = `  <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
     window.__ymId = ${id};
     window.__ymLoad = function () {
@@ -149,16 +148,11 @@ async function injectMetrika(dir) {
       ym(${id}, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", accurateTrackBounce:true, trackLinks:true});
     };
     try {
-      // Согласие уже есть: стартуем после загрузки страницы, в свободное
-      // время, чтобы счётчик не отнимал процессор у первой отрисовки.
-      // "true" писал старый обработчик баннера (до 0.73.2): такие посетители
-      // тоже дали согласие, но счётчик у них не загружался со второй страницы.
-      var c = localStorage.getItem("ait:cookie-consent");
-      if (c === "1" || c === "true") {
+      if (localStorage.getItem("ait:cookie-consent") !== "0") {
         var go = function () { (window.requestIdleCallback || setTimeout)(window.__ymLoad, { timeout: 3000 }); };
         if (document.readyState === "complete") go(); else window.addEventListener("load", go);
       }
-    } catch (e) {}
+    } catch (e) { window.addEventListener("load", function () { window.__ymLoad(); }); }
     window.addEventListener("ait:consent-granted", window.__ymLoad);
   </script>
   <!-- noscript-пиксель НЕ выводим: он сработал бы у посетителей без JS сразу,

@@ -260,20 +260,25 @@ window.ymGoal = function (goal, params) {
     if (ok) window.dispatchEvent(new Event("ait:consent-granted"));
   }
 
+  // Компактное уведомление (с 0.74.0): Метрика уже работает, баннер только
+  // сообщает об этом. Справа место под круглую кнопку связи. Кто перешёл на
+  // другую страницу, не закрыв уведомление, считается согласным (как сказано в
+  // Политике, п. 10.2), и уведомление больше не показывается.
   function build() {
     if (decided() || document.getElementById("cookie-banner")) return;
+    try {
+      if (sessionStorage.getItem("ait:cookie-seen")) { decide(true); return; }
+      sessionStorage.setItem("ait:cookie-seen", "1");
+    } catch (e) {}
     var d = document.createElement("div");
     d.id = "cookie-banner";
-    d.className = "fixed bottom-4 left-1/2 -translate-x-1/2 z-[55] w-[calc(100%-2rem)] " +
-      "max-w-2xl glass rounded-2xl shadow-pop p-4 flex flex-wrap items-center gap-3 transition-all duration-300";
+    d.className = "fixed bottom-3 left-3 z-[55] w-[calc(100%-6rem)] max-w-md rounded-xl bg-white " +
+      "shadow-pop border border-black/[0.06] px-3 py-2 flex items-center gap-2 transition-all duration-300";
     d.innerHTML =
-      '<p class="text-sm text-ink-soft flex-1 min-w-[16rem]">' +
-      'Мы используем аналитику, чтобы понимать, какие товары вам интересны. ' +
-      'Она собирает обезличенные данные о посещении. Подробности в ' +
-      '<a href="privacy.html" class="text-apple-blue underline">Политике конфиденциальности</a>.' +
-      '</p>' +
-      '<button id="cookie-decline" class="btn-ghost text-sm px-4 py-2">Только необходимые</button>' +
-      '<button id="cookie-accept" class="btn-primary text-sm px-5 py-2">Принять</button>';
+      '<p class="text-xs leading-snug text-ink-soft flex-1">Сайт использует cookie и Яндекс Метрику. ' +
+      '<a href="/privacy.html#cookie" class="text-apple-blue underline">Подробнее</a> · ' +
+      '<button type="button" id="cookie-decline" class="underline text-ink-mute">Отказаться</button></p>' +
+      '<button type="button" id="cookie-accept" class="btn-primary text-xs px-3 py-2 shrink-0">Понятно</button>';
     document.body.appendChild(d);
 
     function close(ok) {
