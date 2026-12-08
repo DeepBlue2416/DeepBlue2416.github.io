@@ -317,7 +317,16 @@ const MARKUP = {
   Apple: (supplier) => roundTo990(supplier + MARKUP_BY_BRAND.Apple),
   Samsung: (supplier) => roundTo990(supplier + MARKUP_BY_BRAND.Samsung),
 };
-function retailFrom(supplier, brand) {
+// Наценка по серии важнее наценки по бренду (решение владельца, 2026-12-08):
+// iPhone 18 Pro и Pro Max (все 18, кроме базовых) +7 000, «малые» AirPods
+// (4, 4 ANC, 5) +4 000. AirPods Pro и Max остаются на общей наценке Apple.
+const MARKUP_BY_SERIES = [
+  { re: /^iPhone 18 (Pro|Pro Max|Air|Fold)\b/i, add: 7000 },
+  { re: /^AirPods [45]\b/i, add: 4000 },
+];
+function retailFrom(supplier, brand, series) {
+  const rule = series ? MARKUP_BY_SERIES.find((r) => r.re.test(String(series))) : null;
+  if (rule) return roundTo990(supplier + rule.add);
   const f = MARKUP[brand];
   if (f) return f(supplier);
   return roundTo990(supplier + DEFAULT_MARKUP);
@@ -705,7 +714,7 @@ function buildProposals(prices, catalog, opts = {}) {
       continue;
     }
 
-    const retail = retailFrom(offer.price, m.brand);
+    const retail = retailFrom(offer.price, m.brand, m.series);
 
     // Кандидатов может быть несколько: комплектация в прайсе не указана либо
     // указанной в каталоге нет. Тогда предложение создаётся на КАЖДЫЙ вариант
@@ -838,7 +847,7 @@ function planNewVariants(prices, catalog, opts = {}) {
       Math.abs(storageGb(a.storage) - want) - Math.abs(storageGb(b.storage) - want) ||
       (a.hidden ? 1 : 0) - (b.hidden ? 1 : 0))[0];
 
-    const retail = retailFrom(u.offer.price, m.brand);
+    const retail = retailFrom(u.offer.price, m.brand, m.series);
     if (!Number.isFinite(retail) || retail < g.minRetail || retail > g.maxRetail) { skip(u, `цена ${retail} ₽ вне допустимых границ`); continue; }
 
     const key = [m.series, m.storage, m.color, m.sim].join("||");

@@ -565,8 +565,19 @@ await check("прайс на iPhone 18 Pro сопоставляется с ка�
   eq(r.stats.unmatched, 0, "несопоставленных");
   eq(r.proposals.length, 2, "предложений");
   const max = r.proposals.find((p) => /1 ТБ/.test(p.label));
-  eq(max.retail, 253990, "розница 1 ТБ");
+  eq(max.retail, 255990, "розница 1 ТБ (249 000 + 7 000 для 18 Pro Max)");
   eq(max.sim, "SIM + eSIM", "комплектация");
+});
+
+await check("наценка по серии: 18 Pro/Pro Max +7 000, малые AirPods +4 000", async () => {
+  const { retailFrom } = await import(path.join(ROOT, "worker/tg-price-sync.js"));
+  eq(retailFrom(100000, "Apple", "iPhone 18 Pro"), 106990, "18 Pro");
+  eq(retailFrom(100000, "Apple", "iPhone 18 Pro Max"), 106990, "18 Pro Max");
+  eq(retailFrom(100000, "Apple", "iPhone 18"), 104990, "базовый 18");
+  eq(retailFrom(100000, "Apple", "iPhone 17 Pro"), 104990, "17 Pro");
+  eq(retailFrom(10000, "Apple", "AirPods 4 ANC"), 13990, "AirPods 4 ANC");
+  eq(retailFrom(10000, "Apple", "AirPods 5"), 13990, "AirPods 5");
+  eq(retailFrom(10000, "Apple", "AirPods Pro 3"), 14990, "AirPods Pro 3");
 });
 
 // ---------------------------------------------------------------------------
@@ -624,9 +635,9 @@ await check("недостающие варианты из прайса: план
   const before = buildProposals(offers, CATALOG);
   const plan = planNewVariants(offers, CATALOG);
   const find = (label, sim) => plan.add.find((x) => x.label === label && x.product.sim === sim);
-  // Японский iPhone 18 Pro: 107 100 + 5 000 → 111 990, комплектация без лотка.
+  // Японский iPhone 18 Pro: 107 100 + 7 000 → 113 990, комплектация без лотка.
   const jp = find("iPhone 18 Pro 256 ГБ Ледниковый", "2 eSIM");
-  eq(jp.product.priceCash, 111990, "цена японского 18 Pro 256 Glacier");
+  eq(jp.product.priceCash, 113990, "цена японского 18 Pro 256 Glacier");
   eq(jp.product.specs["Формат SIM-карт"], "eSIM", "характеристика SIM");
   eq(jp.product.status, "preorder", "статус как у образца");
   eq(jp.product.priceEstimated, undefined, "пометка «ориентировочная» снята");
