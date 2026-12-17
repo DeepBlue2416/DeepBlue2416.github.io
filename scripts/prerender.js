@@ -89,6 +89,7 @@ export const SERVICE_LINKS = [
   ["/garantiya/", "Гарантия"],
   ["/dostavka/", "Доставка и оплата"],
   ["/kontakty/", "Контакты"],
+  ["/sovety/", "Советы покупателю"],
 ];
 
 export function serviceNav(current = "") {

@@ -728,6 +728,18 @@ async function main() {
       console.warn("pages skipped:", e.message);
     }
 
+    // 4a-3b) Справочные страницы «Советы покупателю» (/sovety/): сравнения
+    // моделей из каталога и ответы на частые вопросы. Точки входа из поиска
+    // по информационным запросам, которых каталог не закрывает.
+    try {
+      const { buildGuides } = await import("./guides.js");
+      const gu = await buildGuides(dist, root, SITE, cat, "Таганроге");
+      pageUrls.push(...gu);
+      console.log(`✓ советы покупателю: ${gu.length}`);
+    } catch (e) {
+      console.warn("guides skipped:", e.message);
+    }
+
     // 4a-4) Статический каталог на главной (для роботов без JS)
     try {
       const nh = await writeStaticHomeCatalog(dist, cat);

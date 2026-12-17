@@ -1617,6 +1617,11 @@ function setJsonLd(id, obj) {
 if (typeof window !== "undefined") { window.setCanonical = setCanonical; window.setJsonLd = setJsonLd; }
 
 function renderSeoHome() {
+  // Только для главной. app.js подключён и на пререндер-страницах (/p/,
+  // /catalog/, /trade-in/ и др.), и раньше здесь безусловно ставился
+  // canonical на главную: после выполнения JS Яндекс видел у этих страниц
+  // canonical «/» и исключал их из поиска как неканонические.
+  if (document.getElementById("product-root")) return;
   const C = window.CONFIG || {};
   const base = (C.siteUrl || location.origin || "").replace(/\/$/, "");
   setCanonical(base + "/");
